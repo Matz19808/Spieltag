@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spieltag</title>
+<meta name="theme-color" content="#14213d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spieltag">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  body { font-family: sans-serif; margin: 0; background: #14213d; color: #fff; text-align: center; padding-bottom: 40px; }
+  h1 { margin: 12px 0 4px; font-size: 20px; }
+  input[type=date] { font-size: 16px; padding: 6px; border-radius: 8px; border: none; }
+  .teams { display: flex; gap: 8px; padding: 8px; }
+  .teams input { flex: 1; min-width: 0; font-size: 18px; text-align: center; background: #1f3a68; color: #fff; border: none; border-bottom: 2px solid #fca311; border-radius: 8px; padding: 10px; }
+  .game { background: #1f3a68; margin: 8px; padding: 12px; border-radius: 12px; }
+  .game h2 { margin: 0 0 8px; font-size: 18px; color: #fca311; }
+  .row { display: flex; justify-content: space-around; align-items: center; }
+  .score { font-size: 56px; min-width: 70px; }
+  .tname { font-size: 14px; }
+  button { font-size: 26px; width: 56px; height: 56px; border: none; border-radius: 50%; background: #fca311; margin: 4px; }
+  button.main { width: auto; height: auto; border-radius: 10px; font-size: 15px; padding: 10px 14px; }
+  .info { font-size: 15px; margin-top: 6px; min-height: 18px; }
+  .wa { background: #25d366; }
+</style>
+</head>
+<body>
+<h1>Spieltag</h1>
+<input type="date" id="datum">
+
+<div class="teams">
+  <input id="n1" value="Heim" placeholder="Team 1">
+  <input id="n2" value="Gast" placeholder="Team 2">
+</div>
+
+<div class="game" id="g-handball"></div>
+<div class="game" id="g-aufsetzer"></div>
+
+<button class="main wa" onclick="teilen()">Per WhatsApp teilen</button>
+<button class="main" onclick="neu()">Neuer Spieltag</button>
+
+<script>
+const $ = id => document.getElementById(id);
+const SPIELE = { handball: "Handball", aufsetzer: "Aufsetzerball" };
+let d = JSON.parse(localStorage.getItem("spieltag") || "null") || leer();
+
+function leer() {
+  const g = () => ({ a: 0, b: 0, zw: "", end: "" });
+  return { datum: new Date().toISOString().slice(0, 10), n1: "Heim", n2: "Gast",
+           handball: g(), aufsetzer: g() };
+}
+function speichern() {
+  d.datum = $("datum").value; d.n1 = $("n1").value; d.n2 = $("n2").value;
+  localStorage.setItem("spieltag", JSON.stringify(d));
+  zeichne();
+}
+function tor(spiel, team, delta) {
+  d[spiel][team] = Math.max(0, d[spiel][team] + delta);
+  speichern();
+}
+function stand(spiel) { return d.n1 + " " + d[spiel].a + " : " + d[spiel].b + " " + d.n2; }
+function halbzeit(spiel) { d[spiel].zw = stand(spiel); speichern(); }
+function ende(spiel) { d[spiel].end = stand(spiel); speichern(); }
+
+function zeichne() {
+  for (const k in SPIELE) {
+    $("g-" + k).innerHTML =
+      "<h2>" + SPIELE[k] + "</h2>" +
+      '<div class="row">' +
+        '<div><div class="tname">' + d.n1 + '</div><div class="score">' + d[k].a + '</div>' +
+          '<button onclick="tor(\'' + k + '\',\'a\',-1)">−</button><button onclick="tor(\'' + k + '\',\'a\',1)">+</button></div>' +
+        '<div><div class="tname">' + d.n2 + '</div><div class="score">' + d[k].b + '</div>' +
+          '<button onclick="tor(\'' + k + '\',\'b\',-1)">−</button><button onclick="tor(\'' + k + '\',\'b\',1)">+</button></div>' +
+      '</div>' +
+      '<button class="main" onclick="halbzeit(\'' + k + '\')">Zwischenergebnis</button>' +
+      '<button class="main" onclick="ende(\'' + k + '\')">Endergebnis</button>' +
+      '<div class="info">' + (d[k].zw ? "Halbzeit: " + d[k].zw : "") + '</div>' +
+      '<div class="info">' + (d[k].end ? "Endstand: " + d[k].end : "") + '</div>';
+  }
+}
+
+function teilen() {
+  const t = "Spieltag " + d.datum + "\n" +
+    "Handball: " + (d.handball.end || stand("handball")) + "\n" +
+    "Aufsetzerball: " + (d.aufsetzer.end || stand("aufsetzer"));
+  window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+}
+function neu() {
+  if (confirm("Neuen Spieltag starten? Der aktuelle wird überschrieben.")) {
+    d = leer(); init();
+  }
+}
+function init() {
+  $("datum").value = d.datum; $("n1").value = d.n1; $("n2").value = d.n2;
+  zeichne();
+}
+$("datum").onchange = $("n1").oninput = $("n2").oninput = speichern;
+init();
+</script>
+<script>
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
+</script>
+</body>
+</html>
